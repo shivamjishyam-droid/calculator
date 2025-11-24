@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Basic Calculator</title>
+<style>
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    background: #f4f7f8;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  }
+  .calculator {
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 0 15px rgba(0,0,0,0.1);
+    width: 320px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+  }
+  .display {
+    height: 60px;
+    background: #222;
+    color: #fff;
+    font-size: 2rem;
+    border-radius: 5px;
+    padding: 10px;
+    text-align: right;
+    overflow-x: auto;
+    box-sizing: border-box;
+  }
+  .buttons {
+    margin-top: 15px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+  }
+  button {
+    height: 50px;
+    font-size: 1.4rem;
+    border: none;
+    border-radius: 5px;
+    background: #e4e7ea;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+  }
+  button.operator {
+    background: #f7931e;
+    color: white;
+  }
+  button.operator:hover {
+    background: #e67e22;
+  }
+  button.clear {
+    background: #e74c3c;
+    color: white;
+  }
+  button.clear:hover {
+    background: #c0392b;
+  }
+  button.equal {
+    background: #27ae60;
+    color: white;
+    grid-column: span 2;
+  }
+  button.equal:hover {
+    background: #1e8449;
+  }
+  button:focus {
+    outline: 2px solid #3498db;
+  }
+  ::-webkit-scrollbar {
+    height: 6px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #888;
+    border-radius: 3px;
+  }
+</style>
+</head>
+<body>
+  <div class="calculator" role="application" aria-label="Calculator">
+    <div id="display" class="display" aria-live="polite" aria-atomic="true">0</div>
+    <div class="buttons">
+      <button type="button" class="clear" id="clear">C</button>
+      <button type="button" class="operator" data-op="/">&#247;</button>
+      <button type="button" class="operator" data-op="*">&times;</button>
+      <button type="button" class="operator" data-op="-">−</button>
+
+      <button type="button" data-num="7">7</button>
+      <button type="button" data-num="8">8</button>
+      <button type="button" data-num="9">9</button>
+      <button type="button" class="operator" data-op="+">+</button>
+
+      <button type="button" data-num="4">4</button>
+      <button type="button" data-num="5">5</button>
+      <button type="button" data-num="6">6</button>
+      <button type="button" id="empty" disabled></button>
+
+      <button type="button" data-num="1">1</button>
+      <button type="button" data-num="2">2</button>
+      <button type="button" data-num="3">3</button>
+      <button type="button" class="equal" id="equals">=</button>
+
+      <button type="button" data-num="0" style="grid-column: span 2;">0</button>
+      <button type="button" data-num=".">.</button>
+    </div>
+  </div>
+
+<script>
+  (function() {
+    const display = document.getElementById('display');
+    let currentInput = '';
+    let lastResult = null;
+
+    // Helper function to update display safely
+    function updateDisplay(value) {
+      display.textContent = value || '0';
+    }
+
+    // Evaluate safely
+    function calculate(expression) {
+      try {
+        // Evaluate with Function constructor instead of eval for better safety
+        // Replace ×, ÷ with * and / for evaluation
+        const safeExpr = expression.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
+        // Reject invalid characters to prevent exploits
+        if (/[^0-9/*+\-.() ]/.test(safeExpr)) return 'Error';
+        return Function('"use strict";return (' + safeExpr + ')')();
+      } catch (e) {
+        return 'Error';
+      }
+    }
+
+    // Button click handler
+    function onButtonClick(e) {
+      const target = e.target;
+      if (target.tagName !== 'BUTTON' || target.disabled) return;
+
+      if (target.id === 'clear') {
+        currentInput = '';
+        lastResult = null;
+        updateDisplay('0');
+      } else if (target.id === 'equals') {
+        if (!currentInput) return;
+        const result = calculate(currentInput);
+        if (result !== 'Error') {
+          lastResult = result;
+          updateDisplay(result);
+          currentInput = String(result);
+        } else {
+          updateDisplay('Error');
+          currentInput = '';
+        }
+      } else if (target.dataset.num !== undefined) {
+        // Prevent multiple decimals in a number segment
+        if (target.dataset.num === '.') {
+          // Check last part for a dot
+          const parts = currentInput.split(/[\+\-\*\/]/);
+          if (parts[parts.length - 1].includes('.')) return;
+          if (currentInput === '') currentInput = '0'; // Start 0 before dot if empty
+        }
+        currentInput += target.dataset.num;
+        updateDisplay(currentInput);
+      } else if (target.dataset.op !== undefined) {
+        // Prevent starting with operator except minus
+        if (currentInput === '' && target.dataset.op !== '-') return;
+        // Prevent two operators in a row
+        if (/[+\-*/]$/.test(currentInput)) {
+          currentInput = currentInput.slice(0, -1);
+        }
+        currentInput += target.dataset.op;
+        updateDisplay(currentInput);
+      }
+    }
+
+    // Keyboard support
+    function onKeyDown(e) {
+      const key = e.key;
+      if (
+        (key >= '0' && key <= '9') ||
+        key === '.' ||
+        key === '+' ||
+        key === '-' ||
+        key === '*' ||
+        key === '/'
+      ) {
+        e.preventDefault();
+        // Convert * and / to display operators × and ÷ for visual clarity if wanted or keep textual
+        if (key === '*') {
+          currentInput += '*';
+        } else if (key === '/') {
+          currentInput += '/';
+        } else {
+          currentInput += key;
+        }
+        updateDisplay(currentInput);
+      } else if (key === 'Enter' || key === '=') {
+        e.preventDefault();
+        if (!currentInput) return;
+        const result = calculate(currentInput);
+        if (result !== 'Error') {
+          lastResult = result;
+          updateDisplay(result);
+          currentInput = String(result);
+        } else {
+          updateDisplay('Error');
+          currentInput = '';
+        }
+      } else if (key === 'Backspace') {
+        e.preventDefault();
+        currentInput = currentInput.slice(0, -1);
+        updateDisplay(currentInput || '0');
+      } else if (key.toLowerCase() === 'c') {
+        e.preventDefault();
+        currentInput = '';
+        lastResult = null;
+        updateDisplay('0');
+      }
+    }
+
+    document.querySelector('.buttons').addEventListener('click', onButtonClick);
+    window.addEventListener('keydown', onKeyDown);
+
+  })();
+</script>
+</body>
+</html>
